@@ -102,7 +102,7 @@ The experiment demonstrates that high training accuracy alone does not guarantee
 Digits-Overfitting-Analysis/
 │
 ├── docs/
-│   └── flowchart.md
+│   └── flowcharts.md
 │
 ├── outputs/
 │   ├── digits_samples.png
