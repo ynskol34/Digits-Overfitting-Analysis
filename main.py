@@ -7,11 +7,19 @@ import matplotlib.pyplot as plt
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
-from sklearn.metrics import accuracy_score
+
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+    ConfusionMatrixDisplay
+)
 
 
 def load_dataset():
-    """Digits veri setini yükler ve özellikleriyle etiketleri döndürür."""
+    """Digits veri setini yükler."""
     digits = load_digits()
     X = digits.data
     y = digits.target
@@ -42,11 +50,13 @@ def show_sample_images(digits):
     plt.tight_layout()
 
     os.makedirs("outputs", exist_ok=True)
+
     plt.savefig(
         "outputs/digits_samples.png",
         dpi=150,
         bbox_inches="tight"
     )
+
     plt.show()
     plt.close(fig)
 
@@ -81,14 +91,11 @@ def evaluate_decision_tree(X_train, X_test, y_train, y_test):
             random_state=42
         )
 
-        # Modeli eğitim verileriyle eğit
         model.fit(X_train, y_train)
 
-        # Eğitim ve test verileri üzerinde tahmin yap
         train_predictions = model.predict(X_train)
         test_predictions = model.predict(X_test)
 
-        # Doğruluk oranlarını hesapla
         train_accuracy = accuracy_score(
             y_train,
             train_predictions
@@ -107,7 +114,6 @@ def evaluate_decision_tree(X_train, X_test, y_train, y_test):
 
     results_df = pd.DataFrame(results)
 
-    # Sonuçları CSV dosyasına kaydet
     os.makedirs("outputs", exist_ok=True)
 
     results_df.to_csv(
@@ -134,14 +140,12 @@ def evaluate_decision_tree(X_train, X_test, y_train, y_test):
 def plot_decision_tree_results(results_df):
     """Eğitim ve test doğruluklarını aynı grafikte gösterir."""
 
-    # Test doğruluğunun en yüksek olduğu derinliği bul
     best_index = results_df["test_accuracy"].idxmax()
     best_depth = int(results_df.loc[best_index, "max_depth"])
     best_accuracy = results_df.loc[best_index, "test_accuracy"]
 
     plt.figure(figsize=(10, 6))
 
-    # Eğitim doğruluğu
     plt.plot(
         results_df["max_depth"],
         results_df["training_accuracy"],
@@ -149,7 +153,6 @@ def plot_decision_tree_results(results_df):
         label="Training Accuracy"
     )
 
-    # Test doğruluğu
     plt.plot(
         results_df["max_depth"],
         results_df["test_accuracy"],
@@ -157,7 +160,6 @@ def plot_decision_tree_results(results_df):
         label="Test Accuracy"
     )
 
-    # En yüksek test doğruluğuna sahip derinliği işaretle
     plt.axvline(
         x=best_depth,
         linestyle="--",
@@ -173,7 +175,6 @@ def plot_decision_tree_results(results_df):
     plt.legend()
     plt.tight_layout()
 
-    # Grafiği kaydet
     os.makedirs("outputs", exist_ok=True)
 
     plt.savefig(
@@ -189,6 +190,96 @@ def plot_decision_tree_results(results_df):
     print("-------------------------")
     print("En yüksek test doğruluğu:", f"{best_accuracy:.4f}")
     print("En yüksek test doğruluğuna sahip derinlik:", best_depth)
+
+
+def evaluate_best_model(X_train, X_test, y_train, y_test, results_df):
+    """En iyi derinlikteki modeli ek metriklerle değerlendirir."""
+
+    best_index = results_df["test_accuracy"].idxmax()
+    best_depth = int(results_df.loc[best_index, "max_depth"])
+
+    model = DecisionTreeClassifier(
+        max_depth=best_depth,
+        random_state=42
+    )
+
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+
+    precision = precision_score(
+        y_test,
+        predictions,
+        average="macro",
+        zero_division=0
+    )
+
+    recall = recall_score(
+        y_test,
+        predictions,
+        average="macro",
+        zero_division=0
+    )
+
+    f1 = f1_score(
+        y_test,
+        predictions,
+        average="macro",
+        zero_division=0
+    )
+
+    print("\nEK MODEL DEĞERLENDİRME METRİKLERİ")
+    print("-------------------------")
+    print("Seçilen max_depth:", best_depth)
+    print(f"Precision (Macro): {precision:.4f}")
+    print(f"Recall (Macro):    {recall:.4f}")
+    print(f"F1-score (Macro):  {f1:.4f}")
+
+    # Confusion Matrix oluştur
+    cm = confusion_matrix(y_test, predictions)
+
+    display = ConfusionMatrixDisplay(
+        confusion_matrix=cm,
+        display_labels=np.arange(10)
+    )
+
+    fig, ax = plt.subplots(figsize=(10, 8))
+
+    display.plot(
+        cmap="Blues",
+        ax=ax,
+        values_format="d"
+    )
+
+    plt.title(
+        f"Confusion Matrix - Decision Tree (Depth={best_depth})"
+    )
+
+    plt.tight_layout()
+
+    os.makedirs("outputs", exist_ok=True)
+
+    plt.savefig(
+        "outputs/confusion_matrix.png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+
+    plt.show()
+    plt.close(fig)
+
+    # Metrikleri CSV dosyasına kaydet
+    metrics_df = pd.DataFrame([{
+        "max_depth": best_depth,
+        "precision_macro": precision,
+        "recall_macro": recall,
+        "f1_score_macro": f1
+    }])
+
+    metrics_df.to_csv(
+        "outputs/decision_tree_metrics.csv",
+        index=False
+    )
 
 
 def main():
@@ -212,6 +303,15 @@ def main():
 
     # Sonuç grafiğini oluştur
     plot_decision_tree_results(results_df)
+
+    # Ek değerlendirme metriklerini hesapla
+    evaluate_best_model(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        results_df
+    )
 
 
 if __name__ == "__main__":
