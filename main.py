@@ -19,6 +19,10 @@ from sklearn.metrics import (
 )
 
 
+# --------------------------------------------------
+# VERİ SETİ
+# --------------------------------------------------
+
 def load_dataset():
     """Digits veri setini yükler."""
     digits = load_digits()
@@ -198,7 +202,7 @@ def plot_decision_tree_results(results_df):
 
 
 def evaluate_best_model(X_train, X_test, y_train, y_test, results_df):
-    """En yüksek test doğruluğuna sahip Decision Tree modelini değerlendirir."""
+    """En başarılı Decision Tree modelini ek metriklerle değerlendirir."""
 
     best_index = results_df["test_accuracy"].idxmax()
     best_depth = int(results_df.loc[best_index, "max_depth"])
@@ -299,10 +303,10 @@ def evaluate_random_forest(X_train, X_test, y_train, y_test):
     for tree_count in tree_counts:
 
         model = RandomForestClassifier(
-    n_estimators=tree_count,
-    random_state=42,
-    n_jobs=1
-)
+            n_estimators=tree_count,
+            random_state=42,
+            n_jobs=1
+        )
 
         model.fit(X_train, y_train)
 
@@ -406,10 +410,72 @@ def plot_random_forest_results(results_df):
 
 
 # --------------------------------------------------
+# MODEL KARŞILAŞTIRMASI
+# --------------------------------------------------
+
+def compare_models(decision_tree_results, random_forest_results):
+    """Decision Tree ve Random Forest sonuçlarını karşılaştırır."""
+
+    dt_best = decision_tree_results.loc[
+        decision_tree_results["test_accuracy"].idxmax()
+    ]
+
+    rf_best = random_forest_results.loc[
+        random_forest_results["test_accuracy"].idxmax()
+    ]
+
+    comparison = pd.DataFrame([
+        {
+            "model": "Decision Tree",
+            "best_parameter": int(dt_best["max_depth"]),
+            "parameter_name": "max_depth",
+            "training_accuracy": dt_best["training_accuracy"],
+            "test_accuracy": dt_best["test_accuracy"]
+        },
+        {
+            "model": "Random Forest",
+            "best_parameter": int(rf_best["n_estimators"]),
+            "parameter_name": "n_estimators",
+            "training_accuracy": rf_best["training_accuracy"],
+            "test_accuracy": rf_best["test_accuracy"]
+        }
+    ])
+
+    os.makedirs("outputs", exist_ok=True)
+
+    comparison.to_csv(
+        "outputs/model_comparison.csv",
+        index=False
+    )
+
+    print("\nMODEL KARŞILAŞTIRMASI")
+    print("-------------------------")
+
+    print(
+        comparison.to_string(
+            index=False,
+            formatters={
+                "training_accuracy": "{:.4f}".format,
+                "test_accuracy": "{:.4f}".format
+            }
+        )
+    )
+
+    difference = (
+        rf_best["test_accuracy"] - dt_best["test_accuracy"]
+    ) * 100
+
+    print(
+        f"\nTest doğruluğu farkı: {difference:.2f} yüzde puan"
+    )
+
+
+# --------------------------------------------------
 # MAIN
 # --------------------------------------------------
 
 def main():
+
     # Veri setini yükle
     digits, X, y = load_dataset()
 
@@ -450,6 +516,12 @@ def main():
 
     # Random Forest sonuç grafiğini oluştur
     plot_random_forest_results(random_forest_results)
+
+    # İki algoritmanın sonuçlarını karşılaştır
+    compare_models(
+        results_df,
+        random_forest_results
+    )
 
 
 if __name__ == "__main__":
