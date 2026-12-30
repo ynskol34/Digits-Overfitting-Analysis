@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
 
 from sklearn.metrics import (
     accuracy_score,
@@ -79,6 +80,10 @@ def split_dataset(X, y):
     return X_train, X_test, y_train, y_test
 
 
+# --------------------------------------------------
+# DECISION TREE
+# --------------------------------------------------
+
 def evaluate_decision_tree(X_train, X_test, y_train, y_test):
     """1-20 arasındaki max_depth değerlerini değerlendirir."""
 
@@ -138,7 +143,7 @@ def evaluate_decision_tree(X_train, X_test, y_train, y_test):
 
 
 def plot_decision_tree_results(results_df):
-    """Eğitim ve test doğruluklarını aynı grafikte gösterir."""
+    """Decision Tree eğitim ve test doğruluklarını grafikleştirir."""
 
     best_index = results_df["test_accuracy"].idxmax()
     best_depth = int(results_df.loc[best_index, "max_depth"])
@@ -186,14 +191,14 @@ def plot_decision_tree_results(results_df):
     plt.show()
     plt.close()
 
-    print("\nMODEL DEĞERLENDİRMESİ")
+    print("\nDECISION TREE MODEL DEĞERLENDİRMESİ")
     print("-------------------------")
     print("En yüksek test doğruluğu:", f"{best_accuracy:.4f}")
-    print("En yüksek test doğruluğuna sahip derinlik:", best_depth)
+    print("En başarılı derinlik:", best_depth)
 
 
 def evaluate_best_model(X_train, X_test, y_train, y_test, results_df):
-    """En iyi derinlikteki modeli ek metriklerle değerlendirir."""
+    """En yüksek test doğruluğuna sahip Decision Tree modelini değerlendirir."""
 
     best_index = results_df["test_accuracy"].idxmax()
     best_depth = int(results_df.loc[best_index, "max_depth"])
@@ -228,14 +233,13 @@ def evaluate_best_model(X_train, X_test, y_train, y_test, results_df):
         zero_division=0
     )
 
-    print("\nEK MODEL DEĞERLENDİRME METRİKLERİ")
+    print("\nDECISION TREE EK DEĞERLENDİRME METRİKLERİ")
     print("-------------------------")
     print("Seçilen max_depth:", best_depth)
     print(f"Precision (Macro): {precision:.4f}")
     print(f"Recall (Macro):    {recall:.4f}")
     print(f"F1-score (Macro):  {f1:.4f}")
 
-    # Confusion Matrix oluştur
     cm = confusion_matrix(y_test, predictions)
 
     display = ConfusionMatrixDisplay(
@@ -268,7 +272,6 @@ def evaluate_best_model(X_train, X_test, y_train, y_test, results_df):
     plt.show()
     plt.close(fig)
 
-    # Metrikleri CSV dosyasına kaydet
     metrics_df = pd.DataFrame([{
         "max_depth": best_depth,
         "precision_macro": precision,
@@ -281,6 +284,130 @@ def evaluate_best_model(X_train, X_test, y_train, y_test, results_df):
         index=False
     )
 
+
+# --------------------------------------------------
+# RANDOM FOREST
+# --------------------------------------------------
+
+def evaluate_random_forest(X_train, X_test, y_train, y_test):
+    """Farklı ağaç sayılarında Random Forest modelini değerlendirir."""
+
+    tree_counts = [1, 5, 10, 25, 50, 100, 150, 200]
+
+    results = []
+
+    for tree_count in tree_counts:
+
+        model = RandomForestClassifier(
+    n_estimators=tree_count,
+    random_state=42,
+    n_jobs=1
+)
+
+        model.fit(X_train, y_train)
+
+        train_predictions = model.predict(X_train)
+        test_predictions = model.predict(X_test)
+
+        train_accuracy = accuracy_score(
+            y_train,
+            train_predictions
+        )
+
+        test_accuracy = accuracy_score(
+            y_test,
+            test_predictions
+        )
+
+        results.append({
+            "n_estimators": tree_count,
+            "training_accuracy": train_accuracy,
+            "test_accuracy": test_accuracy
+        })
+
+    results_df = pd.DataFrame(results)
+
+    os.makedirs("outputs", exist_ok=True)
+
+    results_df.to_csv(
+        "outputs/random_forest_results.csv",
+        index=False
+    )
+
+    print("\nRANDOM FOREST SONUÇLARI")
+    print("-------------------------")
+
+    print(
+        results_df.to_string(
+            index=False,
+            formatters={
+                "training_accuracy": "{:.4f}".format,
+                "test_accuracy": "{:.4f}".format
+            }
+        )
+    )
+
+    return results_df
+
+
+def plot_random_forest_results(results_df):
+    """Random Forest eğitim ve test doğruluklarını grafikleştirir."""
+
+    best_index = results_df["test_accuracy"].idxmax()
+    best_trees = int(results_df.loc[best_index, "n_estimators"])
+    best_accuracy = results_df.loc[best_index, "test_accuracy"]
+
+    plt.figure(figsize=(10, 6))
+
+    plt.plot(
+        results_df["n_estimators"],
+        results_df["training_accuracy"],
+        marker="o",
+        label="Training Accuracy"
+    )
+
+    plt.plot(
+        results_df["n_estimators"],
+        results_df["test_accuracy"],
+        marker="s",
+        label="Test Accuracy"
+    )
+
+    plt.axvline(
+        x=best_trees,
+        linestyle="--",
+        label=f"Best test result: {best_trees} trees"
+    )
+
+    plt.title("Random Forest - Model Performance Analysis")
+    plt.xlabel("Number of Trees (n_estimators)")
+    plt.ylabel("Accuracy")
+    plt.ylim(0, 1.05)
+    plt.xticks(results_df["n_estimators"])
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+
+    os.makedirs("outputs", exist_ok=True)
+
+    plt.savefig(
+        "outputs/random_forest_analysis.png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+
+    plt.show()
+    plt.close()
+
+    print("\nRANDOM FOREST MODEL DEĞERLENDİRMESİ")
+    print("-------------------------")
+    print("En yüksek test doğruluğu:", f"{best_accuracy:.4f}")
+    print("En başarılı ağaç sayısı:", best_trees)
+
+
+# --------------------------------------------------
+# MAIN
+# --------------------------------------------------
 
 def main():
     # Veri setini yükle
@@ -301,10 +428,10 @@ def main():
         y_test
     )
 
-    # Sonuç grafiğini oluştur
+    # Decision Tree sonuç grafiğini oluştur
     plot_decision_tree_results(results_df)
 
-    # Ek değerlendirme metriklerini hesapla
+    # Decision Tree ek değerlendirme metrikleri
     evaluate_best_model(
         X_train,
         X_test,
@@ -312,6 +439,17 @@ def main():
         y_test,
         results_df
     )
+
+    # Random Forest deneyini gerçekleştir
+    random_forest_results = evaluate_random_forest(
+        X_train,
+        X_test,
+        y_train,
+        y_test
+    )
+
+    # Random Forest sonuç grafiğini oluştur
+    plot_random_forest_results(random_forest_results)
 
 
 if __name__ == "__main__":
